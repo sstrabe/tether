@@ -233,8 +233,16 @@ func (e *Engine) watch() {
 }
 
 // Login starts an interactive login; the URL to open arrives as a
-// browseToURL event.
+// browseToURL event. A login already waiting for the browser is reused, not
+// replaced: every interactive login makes a new node key, so a second one
+// leaves the URL the user is completing tied to a key the engine has dropped,
+// and in a locked tailnet the server then refuses the machine as already
+// registered.
 func (e *Engine) Login() error {
+	if st := e.lb.StatusWithoutPeers(); st.AuthURL != "" && st.BackendState == "NeedsLogin" {
+		e.host.Event(Event{Kind: "browseToURL", URL: st.AuthURL})
+		return nil
+	}
 	return e.lb.StartLoginInteractive(e.ctx)
 }
 
