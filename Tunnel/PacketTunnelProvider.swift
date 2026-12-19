@@ -44,22 +44,31 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                 finish(error)
                 return
             }
-            guard let fd = Self.utunDescriptor() else {
-                finish(CoreError(message: "Could not find the tunnel's file descriptor."))
-                return
-            }
-            self.core.applySettings = { [weak self] s in self?.apply(s) ?? false }
-            self.core.onEvent = { [weak self] ev in self?.handle(ev) }
-            let stateDir = Tether.containerURL.appendingPathComponent("state", isDirectory: true)
-            do {
-                try self.core.start(settings.coreConfig(stateDir: stateDir, tunFD: fd))
-            } catch {
-                finish(CoreError(message: "Engine didn't start: \(error.localizedDescription)"))
-                return
-            }
-            self.startPathMonitor()
-            finish(nil)
+            // Not on this callback's queue: starting the engine applies network settings and
+            // waits for iOS to confirm them (apply), and that confirmation is delivered on the
+            // queue we would be blocking. It deadlocked for apply's 20 s and failed the start.
+            self.startQueue.async { self.startCore(settings, finish) }
         }
+    }
+
+    private let startQueue = DispatchQueue(label: "dev.sstrabe.tether.start")
+
+    private func startCore(_ settings: TetherSettings, _ finish: @escaping (Error?) -> Void) {
+        guard let fd = Self.utunDescriptor() else {
+            finish(CoreError(message: "Could not find the tunnel's file descriptor."))
+            return
+        }
+        core.applySettings = { [weak self] s in self?.apply(s) ?? false }
+        core.onEvent = { [weak self] ev in self?.handle(ev) }
+        let stateDir = Tether.containerURL.appendingPathComponent("state", isDirectory: true)
+        do {
+            try core.start(settings.coreConfig(stateDir: stateDir, tunFD: fd))
+        } catch {
+            finish(CoreError(message: "Engine didn't start: \(error.localizedDescription)"))
+            return
+        }
+        startPathMonitor()
+        finish(nil)
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
