@@ -4,6 +4,10 @@ import Foundation
 enum Tether {
     static let appGroup = "group.dev.sstrabe.tether"
     static let tunnelBundleID = "dev.sstrabe.tether.tunnel"
+    /// App-group defaults key: why the extension's last start failed (cleared on a good start).
+    static let startErrorKey = "startError"
+    /// The engine's log file (core/tether/logring.go), readable by the app while the tunnel is down.
+    static var tunnelLogURL: URL { containerURL.appendingPathComponent("state/tether.log") }
 
     /// The app group container, or (unsigned simulator builds, which have no app group) the app's
     /// own Application Support directory.

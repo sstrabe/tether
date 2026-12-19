@@ -14,6 +14,8 @@ final class TunnelModel: ObservableObject {
     @Published private(set) var vpnStatus: NEVPNStatus = .invalid
     @Published private(set) var lastError: String?
     @Published private(set) var authURL: URL?
+    /// Set by signIn(): open the login page as soon as the engine has a URL for it.
+    @Published var signInPending = false
     @Published var mode: Mode = UserDefaults.standard.string(forKey: "mode").flatMap(Mode.init) ?? TunnelModel.defaultMode
 
     private var manager: NETunnelProviderManager?
@@ -32,7 +34,7 @@ final class TunnelModel: ObservableObject {
     init() {
         observer = NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: .main) { [weak self] note in
             guard let conn = note.object as? NEVPNConnection else { return }
-            Task { @MainActor in self?.vpnStatus = conn.status }
+            Task { @MainActor in self?.statusChanged(conn) }
         }
         Task { await load() }
         poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -73,6 +75,60 @@ final class TunnelModel: ObservableObject {
         default: return state
         }
     }
+
+    /// A tunnel that ends by itself says why: the extension's own start error, else what iOS
+    /// recorded for the connection.
+    private func statusChanged(_ conn: NEVPNConnection) {
+        let was = vpnStatus
+        vpnStatus = conn.status
+        if conn.status == .connected { lastError = nil }
+        guard conn.status == .disconnected, was != .disconnected, was != .invalid else { return }
+        signInPending = false
+        let d = UserDefaults(suiteName: Tether.appGroup)
+        if let msg = d?.string(forKey: Tether.startErrorKey),
+           let at = d?.object(forKey: Tether.startErrorKey + "At") as? Date, at.timeIntervalSinceNow > -60 {
+            lastError = msg
+            return
+        }
+        conn.fetchLastDisconnectError { [weak self] error in
+            guard let error else { return }
+            Task { @MainActor in self?.lastError = "Tunnel stopped: \(error.localizedDescription)" }
+        }
+    }
+
+    var needsControlURL: Bool { settings.controlURL.isEmpty }
+    /// Whether to offer Sign in: the engine says it needs a login, or it is off and this device
+    /// has never been connected (a node key that worked once comes back without a login).
+    var offerSignIn: Bool {
+        if status.state == "NeedsLogin" { return true }
+        return !isOn && !UserDefaults.standard.bool(forKey: "hasConnected")
+    }
+
+    /// One step from "off and never signed in" to the login page: starts the engine if needed,
+    /// asks it for a login, and the view opens the URL when it arrives.
+    func signIn() async {
+        lastError = nil
+        signInPending = true
+        if !isOn {
+            await turnOn()
+            if lastError != nil { signInPending = false; return }
+        }
+        // The extension asks for a URL by itself on NeedsLogin; this covers a running engine.
+        for _ in 0..<15 {
+            await refresh()
+            if authURL != nil || !signInPending { return }
+            if ["Running", "NeedsMachineAuth"].contains(status.state) { signInPending = false; return }
+            if status.state == "NeedsLogin" { await login(); if authURL != nil { return } }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        if signInPending && authURL == nil && lastError == nil {
+            lastError = "No sign-in link from the control server yet. Check the log."
+        }
+        signInPending = false
+    }
+
+    /// The view opened the login page.
+    func consumeAuthURL() { signInPending = false }
 
     // MARK: - VPN configuration
 
@@ -187,12 +243,18 @@ final class TunnelModel: ObservableObject {
                 return
             }
             if let r = await send(.init(command: .status)), let s = r.status { status = s }
-            if let s = UserDefaults(suiteName: Tether.appGroup)?.string(forKey: "authURL") {
+            // Login URLs from an earlier run are stale: only take one the extension got lately.
+            let d = UserDefaults(suiteName: Tether.appGroup)
+            if let s = d?.string(forKey: "authURL"),
+               let at = d?.object(forKey: "authURLAt") as? Date, at.timeIntervalSinceNow > -600 {
                 authURL = URL(string: s)
             }
         }
         if let s = status.authURL, !s.isEmpty { authURL = URL(string: s) }
-        if status.state == "Running" { authURL = nil }
+        if status.state == "Running" {
+            authURL = nil
+            UserDefaults.standard.set(true, forKey: "hasConnected")
+        }
     }
 
     func login() async {
@@ -206,6 +268,7 @@ final class TunnelModel: ObservableObject {
     }
 
     func logout() async {
+        UserDefaults.standard.set(false, forKey: "hasConnected")
         switch mode {
         case .inApp:
             do { try Core.shared.logout() } catch { lastError = error.localizedDescription }
@@ -218,7 +281,15 @@ final class TunnelModel: ObservableObject {
     func logs() async -> [String] {
         switch mode {
         case .inApp: return Core.shared.logs(2000)
-        case .tunnel: return await send(.init(command: .logs, lines: 2000))?.logs ?? []
+        case .tunnel:
+            if let l = await send(.init(command: .logs, lines: 2000))?.logs, !l.isEmpty { return l }
+            // Tunnel down: the engine's log file in the app group survives it.
+            var lines = (try? String(contentsOf: Tether.tunnelLogURL, encoding: .utf8))?
+                .split(separator: "\n").suffix(2000).map(String.init) ?? []
+            if let e = UserDefaults(suiteName: Tether.appGroup)?.string(forKey: Tether.startErrorKey) {
+                lines.append("last start failed: \(e)")
+            }
+            return lines
         }
     }
 

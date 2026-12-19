@@ -35,11 +35,16 @@ struct ContentView: View {
                     if let err = model.lastError {
                         Text(err).font(.footnote).foregroundStyle(.red)
                     }
-                    if let url = model.authURL, model.status.state == "NeedsLogin" {
-                        Button("Sign in") { openURL(url) }
+                    if model.needsControlURL {
+                        Button("Set up the control server") { showSettings = true }
+                    } else if let url = model.authURL, model.status.state == "NeedsLogin" {
+                        Button("Sign in") { model.consumeAuthURL(); openURL(url) }
                             .accessibilityIdentifier("signin")
-                    } else if model.status.state == "NeedsLogin" {
-                        Button("Get sign-in link") { Task { await model.login() } }
+                    } else if model.signInPending {
+                        HStack { ProgressView(); Text("Getting the sign-in page…").foregroundStyle(.secondary) }
+                    } else if model.offerSignIn {
+                        Button("Sign in") { Task { await model.signIn() } }
+                            .accessibilityIdentifier("signin")
                     }
                 }
 
@@ -62,6 +67,12 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            // Sign in opens the login page by itself once the engine has its URL.
+            .onChange(of: model.authURL) { _, url in
+                if let url, model.signInPending { model.consumeAuthURL(); openURL(url) }
+            }
+            // A fresh install without a managed control server starts in Settings.
+            .onAppear { if model.needsControlURL { showSettings = true } }
             .refreshable { await model.refresh() }
         }
     }

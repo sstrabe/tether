@@ -14,10 +14,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var lastState = "NoState"
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
+        // Every way out reports through here, so a failed start reaches the app (which reads
+        // startError from the app group) instead of only flipping the switch back.
+        let finish: (Error?) -> Void = { [weak self] error in
+            let d = UserDefaults(suiteName: Tether.appGroup)
+            if let error {
+                self?.log.error("start failed: \(error.localizedDescription, privacy: .public)")
+                d?.set(error.localizedDescription, forKey: Tether.startErrorKey)
+                d?.set(Date(), forKey: Tether.startErrorKey + "At")
+            } else {
+                d?.removeObject(forKey: Tether.startErrorKey)
+            }
+            completionHandler(error)
+        }
         guard let proto = protocolConfiguration as? NETunnelProviderProtocol,
               let settings = TetherSettings(providerConfiguration: proto.providerConfiguration),
               !settings.controlURL.isEmpty else {
-            completionHandler(CoreError(message: "No control server configured. Open the Tether app."))
+            finish(CoreError(message: "No control server configured. Open the Tether app."))
             return
         }
 
@@ -28,11 +41,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         setTunnelNetworkSettings(initial) { [weak self] error in
             guard let self else { return }
             if let error {
-                completionHandler(error)
+                finish(error)
                 return
             }
             guard let fd = Self.utunDescriptor() else {
-                completionHandler(CoreError(message: "Could not find the tunnel's file descriptor."))
+                finish(CoreError(message: "Could not find the tunnel's file descriptor."))
                 return
             }
             self.core.applySettings = { [weak self] s in self?.apply(s) ?? false }
@@ -41,12 +54,11 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
             do {
                 try self.core.start(settings.coreConfig(stateDir: stateDir, tunFD: fd))
             } catch {
-                self.log.error("core start failed: \(error.localizedDescription, privacy: .public)")
-                completionHandler(error)
+                finish(CoreError(message: "Engine didn't start: \(error.localizedDescription)"))
                 return
             }
             self.startPathMonitor()
-            completionHandler(nil)
+            finish(nil)
         }
     }
 
