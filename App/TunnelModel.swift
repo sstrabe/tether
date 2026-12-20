@@ -167,8 +167,25 @@ final class TunnelModel: ObservableObject {
 
     func applySettings() async {
         settings.save()
-        guard mode == .tunnel, manager != nil else { return }
-        do { _ = try await saveConfiguration() } catch { lastError = error.localizedDescription }
+        guard mode == .tunnel else { return }
+        if manager == nil { await load() }
+        guard manager != nil else { return }
+        do {
+            let wasUp = isOn
+            let m = try await saveConfiguration()
+            // A running extension keeps the settings it started with: restart it so a change
+            // (an exit node above all) applies now rather than at some later reconnect.
+            if wasUp {
+                m.connection.stopVPNTunnel()
+                for _ in 0..<50 where m.connection.status != .disconnected {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                // With Always on, on-demand may already be bringing it back.
+                if m.connection.status == .disconnected { try? m.connection.startVPNTunnel() }
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
     }
 
     // MARK: - On/off

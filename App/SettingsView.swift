@@ -34,7 +34,7 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("Always on brings the tunnel back by itself whenever it is down. Changes apply the next time it connects.")
+                    Text("Always on brings the tunnel back by itself whenever it is down. Saving reconnects.")
                 }
 
                 Section {
