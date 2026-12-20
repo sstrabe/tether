@@ -61,11 +61,13 @@ ring) through them. Rendered with `rsvg-convert -w 1024 -h 1024 -b "#07857C"` to
 `Design/icon-1024.png` (opaque: iOS refuses alpha); the dark and tinted variants (`icon-dark.svg`,
 `icon-tinted.svg`, no background) without `-b`. All three are in `Design/PhoneIcon.xcassets`. actool
 needs a simulator runtime, which the Mac that builds for devices doesn't keep, so the `icons`
-workflow compiles the catalog on GitHub. Run it, commit its `Assets.car` and `AppIcon60x60@2x.png`
-(plus the iPad's `AppIcon76x76@2x~ipad.png`) to `App/Icon/`, then wire them in as Stride does: in
-`project.yml`, `App` with `excludes: ["Icon/**"]`, each file as a `buildPhase: resources` source,
-and `CFBundleIcons` / `CFBundleIcons~ipad` (`CFBundleIconName: AppIcon`) in the app's info.
-Until then the app has no icon.
+workflow compiles the catalog on GitHub whenever `Design/` changes on main, and commits
+`Assets.car` and the PNGs it makes to `App/Icon/` itself (pull after pushing an icon change).
+`project.yml` takes them as resources (`App` excludes `Icon/**`), as Stride does.
+
+Pushes go over SSH with a write deploy key for this repo only (`github-tether` in
+`~/.ssh/config`, key `~/.ssh/tether_deploy`): it can push, not use the API, which is why the
+workflow commits its own result.
 
 ## Build and test
 

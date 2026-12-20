@@ -1,8 +1,15 @@
-# Compiles the icon (Design/PhoneIcon.xcassets) into App/Icon/Assets.car. actool needs a simulator
-# runtime for that, which the Mac that builds for devices doesn't keep (disk); GitHub's runners have
-# one. Run it after changing the icon, then commit the artifact (README "Icon").
+# Compiles the icon (Design/PhoneIcon.xcassets) into App/Icon/ and commits it. actool needs a
+# simulator runtime, which the Mac that builds for devices doesn't keep (disk); GitHub's runners
+# have one. Committing the result here means pushing with a deploy key is all it takes: no API
+# access is needed to run this or fetch its output (README "Icon").
 name: icons
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths: ["Design/**", ".github/workflows/icons.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   compile:
     runs-on: macos-26
@@ -14,5 +21,13 @@ jobs:
             --minimum-deployment-target 18.0 --target-device iphone --target-device ipad --app-icon AppIcon \
             --output-partial-info-plist out/partial.plist --output-format human-readable-text
           ls -la out; plutil -p out/partial.plist
-      - uses: actions/upload-artifact@v4
-        with: { name: icons, path: out }
+          mkdir -p App/Icon
+          rm -f App/Icon/*
+          cp out/Assets.car out/*.png App/Icon/
+      - name: Commit the compiled icon
+        run: |
+          git add App/Icon
+          if git diff --cached --quiet; then echo "icon unchanged"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Icon: compiled from Design/ by the icons workflow"
+          git push
