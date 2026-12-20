@@ -24,7 +24,17 @@ targets:
   Tether:
     type: application
     platform: iOS
-    sources: [App, Shared]
+    sources:
+      - path: App
+        excludes: ["Icon/**"]
+      - Shared
+      # the icon, compiled and committed by the icons workflow: actool needs a simulator runtime
+      - path: App/Icon/Assets.car
+        buildPhase: resources
+      - path: App/Icon/AppIcon60x60@2x.png
+        buildPhase: resources
+      - path: App/Icon/AppIcon76x76@2x~ipad.png
+        buildPhase: resources
     dependencies:
       - target: TetherTunnel
         embed: true
@@ -41,6 +51,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Tether
+        CFBundleIcons: { CFBundlePrimaryIcon: { CFBundleIconName: AppIcon, CFBundleIconFiles: [AppIcon60x60] } }
+        CFBundleIcons~ipad: { CFBundlePrimaryIcon: { CFBundleIconName: AppIcon, CFBundleIconFiles: [AppIcon60x60, AppIcon76x76] } }
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         ITSAppUsesNonExemptEncryption: false
