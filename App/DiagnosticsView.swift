@@ -24,8 +24,6 @@ struct DiagnosticsView: View {
                     row("Identical, not re-applied", "\(c.settingsSkipped)")
                 } header: {
                     Text("Network changes")
-                } footer: {
-                    Text("Every change passed on makes the engine re-check its connections; updates that change nothing are dropped.")
                 }
             }
             if let p = s.lastPath {
@@ -54,7 +52,7 @@ struct DiagnosticsView: View {
                 HStack(spacing: 0) {
                     stat(s.uptimeSeconds.map(Self.duration) ?? "–", "up")
                     if let c = s.counters {
-                        stat("\(max(0, c.pathUpdates - c.pathChanges))", "blips rode out")
+                        stat("\(max(0, c.pathUpdates - c.pathChanges))", "blips smoothed")
                         stat("\(c.settingsSkipped)", "re-applies saved")
                     }
                 }

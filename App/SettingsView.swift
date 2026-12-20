@@ -33,8 +33,6 @@ struct SettingsView: View {
                             Text(draft.exitNode).tag(draft.exitNode)
                         }
                     }
-                } footer: {
-                    Text("Always on brings the tunnel back by itself whenever it is down. Saving reconnects.")
                 }
 
                 Section {
@@ -44,8 +42,6 @@ struct SettingsView: View {
                     }
                 } header: {
                     Text("Testing")
-                } footer: {
-                    Text("In the app runs the node without a tunnel, for the simulator. It is a separate device in the tailnet.")
                 }
 
                 if model.status.me != nil {

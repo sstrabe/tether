@@ -11,22 +11,21 @@ struct ContentView: View {
         NavigationStack {
             ZStack {
                 Tide.night.ignoresSafeArea()
-                VStack(spacing: 0) {
+                ScrollView {
+                    // the header scrolls with the content, so the orb's glow can reach up behind it
                     header
-                    ScrollView {
-                        VStack(spacing: 22) {
-                            hero
-                            actions
-                            if !model.status.peers.isEmpty { devices }
-                            tools
-                        }
-                        .padding(.horizontal)
-                        .padding(.top, 4)
-                        .padding(.bottom, 24)
+                    VStack(spacing: 22) {
+                        hero
+                        actions
+                        if !model.status.peers.isEmpty { devices }
+                        tools
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .refreshable { await model.refresh() }
+                    .padding(.horizontal)
+                    .padding(.top, 4)
+                    .padding(.bottom, 24)
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .refreshable { await model.refresh() }
             }
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showSettings) { SettingsView() }
@@ -78,7 +77,7 @@ struct ContentView: View {
             .accessibilityIdentifier("power")
             .sensoryFeedback(.impact(weight: .medium), trigger: model.isOn)
             .sensoryFeedback(.success, trigger: phase == .on) { _, on in on }
-            .padding(.top, 12)
+            .padding(.vertical, 8)
 
             Text(model.stateText)
                 .font(.system(.largeTitle, design: .rounded).weight(.heavy))
@@ -110,10 +109,7 @@ struct ContentView: View {
         return HStack(spacing: 6) {
             Image(systemName: "water.waves").foregroundStyle(Tide.mint)
             Text("\(absorbed)").fontWeight(.bold).monospacedDigit().foregroundStyle(.white)
-            Text(absorbed == 1 ? "network blip rode out" : "network blips rode out").foregroundStyle(Tide.quiet)
-            if c.pathChanges > 0 {
-                Text("· \(c.pathChanges) real").foregroundStyle(Tide.quiet)
-            }
+            Text(absorbed == 1 ? "blip smoothed over" : "blips smoothed over").foregroundStyle(Tide.quiet)
         }
         .font(.footnote)
         .padding(.horizontal, 14).padding(.vertical, 8)
