@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3DF0AE"/>
+      <stop offset="1" stop-color="#07857C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- the tailnet: nodes on a grid -->
+  <circle cx="292" cy="292" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="512" cy="292" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="732" cy="292" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="292" cy="512" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="512" cy="512" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="732" cy="512" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="292" cy="732" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="512" cy="732" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <circle cx="732" cy="732" r="64" fill="#FFFFFF" opacity="0.28"/>
+  <!-- the tether: this device, anchored, cabled through the tailnet -->
+  <path d="M 292 732 C 430 732 512 650 512 512 C 512 374 594 292 732 292" fill="none" stroke="#FFFFFF" stroke-width="50" stroke-linecap="round"/>
+  <circle cx="512" cy="512" r="64" fill="#FFFFFF"/>
+  <circle cx="732" cy="292" r="64" fill="#FFFFFF"/>
+  <circle cx="292" cy="732" r="90" fill="none" stroke="#FFFFFF" stroke-width="36"/>
+  <circle cx="292" cy="732" r="42" fill="#FFFFFF"/>
+</svg>

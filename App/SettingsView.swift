@@ -11,6 +11,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+              Group {
                 Section {
                     TextField("https://…", text: $draft.controlURL)
                         .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -52,7 +53,10 @@ struct SettingsView: View {
                         Button("Sign out", role: .destructive) { confirmLogout = true }
                     }
                 }
+              }
+              .listRowBackground(Tide.surface)
             }
+            .tideList()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

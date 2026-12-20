@@ -1,0 +1,18 @@
+# Compiles the icon (Design/PhoneIcon.xcassets) into App/Icon/Assets.car. actool needs a simulator
+# runtime for that, which the Mac that builds for devices doesn't keep (disk); GitHub's runners have
+# one. Run it after changing the icon, then commit the artifact (README "Icon").
+name: icons
+on: workflow_dispatch
+jobs:
+  compile:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p out
+          xcrun actool Design/PhoneIcon.xcassets --compile out --platform iphoneos \
+            --minimum-deployment-target 18.0 --target-device iphone --target-device ipad --app-icon AppIcon \
+            --output-partial-info-plist out/partial.plist --output-format human-readable-text
+          ls -la out; plutil -p out/partial.plist
+      - uses: actions/upload-artifact@v4
+        with: { name: icons, path: out }

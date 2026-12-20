@@ -46,6 +46,27 @@ source.
 - `project.yml`: XcodeGen. Bundle ids `dev.sstrabe.tether` and `dev.sstrabe.tether.tunnel`, app
   group `group.dev.sstrabe.tether`.
 
+## Look
+
+The palette is `Tide` (`App/Tide.swift`): mint into deep sea green on an ink-green night, dark in
+day and night. Connected is the brand colour itself; a relayed path reads as sand, not as a warning.
+Home is the connection as one node (`LinkOrb`, tap to connect): dim when off, the cable drawing
+itself while connecting, a slow glow when connected; under it, how many network blips the path
+filter kept from the engine. `TetherMark` draws the icon's mark live.
+
+## Icon
+
+`Design/icon.svg` is the source: tailnet nodes on a grid, and the tether from this device (the
+ring) through them. Rendered with `rsvg-convert -w 1024 -h 1024 -b "#07857C"` to
+`Design/icon-1024.png` (opaque: iOS refuses alpha); the dark and tinted variants (`icon-dark.svg`,
+`icon-tinted.svg`, no background) without `-b`. All three are in `Design/PhoneIcon.xcassets`. actool
+needs a simulator runtime, which the Mac that builds for devices doesn't keep, so the `icons`
+workflow compiles the catalog on GitHub. Run it, commit its `Assets.car` and `AppIcon60x60@2x.png`
+(plus the iPad's `AppIcon76x76@2x~ipad.png`) to `App/Icon/`, then wire them in as Stride does: in
+`project.yml`, `App` with `excludes: ["Icon/**"]`, each file as a `buildPhase: resources` source,
+and `CFBundleIcons` / `CFBundleIcons~ipad` (`CFBundleIconName: AppIcon`) in the app's info.
+Until then the app has no icon.
+
 ## Build and test
 
 Go is not needed on the laptop: `./dgo '<cmd>'` runs Go in a container in `core/`.

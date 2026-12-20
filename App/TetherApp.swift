@@ -8,6 +8,9 @@ struct TetherApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(model)
+                // one look, day and night: the app lives on its own dark ground
+                .preferredColorScheme(.dark)
+                .tint(Tide.mint)
         }
     }
 }

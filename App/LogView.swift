@@ -12,9 +12,13 @@ struct LogView: View {
 
     var body: some View {
         List(Array(shown.enumerated()), id: \.offset) { _, line in
-            Text(line).font(.system(.caption2, design: .monospaced)).textSelection(.enabled)
+            Text(line).font(.system(.caption2, design: .monospaced)).foregroundStyle(.white.opacity(0.85))
+                .textSelection(.enabled)
+                .listRowBackground(Tide.night)
+                .listRowSeparatorTint(Tide.hairline)
         }
         .listStyle(.plain)
+        .tideList()
         .searchable(text: $filter, prompt: "Filter")
         .navigationTitle("Log")
         .toolbar {
