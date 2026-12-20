@@ -3,8 +3,9 @@ module github.com/sstrabe/tether/core
 go 1.27.4
 
 require (
-	github.com/tailscale/wireguard-go v0.0.0-20261121000637-a8c4fbf26d6c
-	tailscale.com v1.106.0
+	github.com/tailscale/wireguard-go v0.0.0-20261204003109-5d2f71d36889
+	golang.org/x/sys v0.50.0
+	tailscale.com v1.106.6
 )
 
 require (
@@ -40,7 +41,6 @@ require (
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/net v0.62.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.16.0 // indirect

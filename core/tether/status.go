@@ -3,6 +3,7 @@ package tether
 import (
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
 	"tailscale.com/tailcfg"
@@ -63,7 +64,7 @@ func (e *Engine) Status() Status {
 	s := Status{
 		State:  st.BackendState,
 		Peers:  []Node{},
-		Health: append([]string{}, st.Health...),
+		Health: appHealth(st.Health),
 		Uptime: time.Since(e.started).Seconds(),
 		Time:   time.Now(),
 	}
@@ -120,4 +121,17 @@ func (e *Engine) Status() Status {
 		NumGC:   ms.NumGC,
 	}
 	return s
+}
+
+// appHealth drops warnings that don't apply in the app: the update-available notice tells you to
+// run `tailscale update`, but Tether's engine is updated by shipping a new build.
+func appHealth(h []string) []string {
+	out := []string{}
+	for _, w := range h {
+		if strings.Contains(w, "tailscale update") {
+			continue
+		}
+		out = append(out, w)
+	}
+	return out
 }
