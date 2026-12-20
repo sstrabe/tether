@@ -165,6 +165,53 @@ final class TunnelModel: ObservableObject {
         return m
     }
 
+    // MARK: - Settings app
+
+    /// Takes what the Settings app wrote (Settings.bundle, the app's standard defaults) and applies
+    /// it when it changed. The exit node isn't there: it is picked on the home screen.
+    func syncFromSettingsApp() async {
+        let d = UserDefaults.standard
+        guard d.object(forKey: "alwaysOn") != nil else {
+            // First run with the Settings page: show the current settings there.
+            d.set(settings.controlURL, forKey: "controlURL")
+            d.set(settings.hostname, forKey: "hostname")
+            d.set(settings.alwaysOn, forKey: "alwaysOn")
+            d.set(settings.acceptRoutes, forKey: "acceptRoutes")
+            d.set(settings.acceptDNS, forKey: "acceptDNS")
+            d.set(mode.rawValue, forKey: "mode")
+            return
+        }
+        var s = settings
+        let url = (d.string(forKey: "controlURL") ?? "").trimmingCharacters(in: .whitespaces)
+        if url.isEmpty || url.hasPrefix("https://") {
+            s.controlURL = url
+        } else {
+            lastError = "The control server needs an https:// address."
+        }
+        if s.controlURL.isEmpty,
+           let managed = d.dictionary(forKey: "com.apple.configuration.managed")?["ControlURL"] as? String {
+            s.controlURL = managed
+        }
+        s.hostname = (d.string(forKey: "hostname") ?? "").trimmingCharacters(in: .whitespaces)
+        s.alwaysOn = d.bool(forKey: "alwaysOn")
+        s.acceptRoutes = d.bool(forKey: "acceptRoutes")
+        s.acceptDNS = d.bool(forKey: "acceptDNS")
+
+        let m = d.string(forKey: "mode").flatMap(Mode.init) ?? Self.defaultMode
+        if m != mode { await setMode(m) }
+        if s != settings {
+            settings = s
+            await applySettings()
+        }
+    }
+
+    /// Picks the exit node (its Tailscale IP; "" for none) and reconnects with it.
+    func setExitNode(_ ip: String) async {
+        guard ip != settings.exitNode else { return }
+        settings.exitNode = ip
+        await applySettings()
+    }
+
     func applySettings() async {
         settings.save()
         guard mode == .tunnel else { return }

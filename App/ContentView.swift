@@ -5,7 +5,8 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject var model: TunnelModel
     @Environment(\.openURL) private var openURL
-    @State private var showSettings = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var confirmLogout = false
 
     var body: some View {
         NavigationStack {
@@ -17,6 +18,7 @@ struct ContentView: View {
                     VStack(spacing: 22) {
                         hero
                         actions
+                        if model.status.me != nil { exitNodeCard }
                         if !model.status.peers.isEmpty { devices }
                         tools
                     }
@@ -28,13 +30,18 @@ struct ContentView: View {
                 .refreshable { await model.refresh() }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .confirmationDialog("Sign this device out of the tailnet?", isPresented: $confirmLogout, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await model.logout() } }
+            }
             // Sign in opens the login page by itself once the engine has its URL.
             .onChange(of: model.authURL) { _, url in
                 if let url, model.signInPending { model.consumeAuthURL(); openURL(url) }
             }
-            // A fresh install without a managed control server starts in Settings.
-            .onAppear { if model.needsControlURL { showSettings = true } }
+            // Settings live in the Settings app: pick up changes made there.
+            .task { await model.syncFromSettingsApp() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await model.syncFromSettingsApp() } }
+            }
         }
     }
 
@@ -44,7 +51,12 @@ struct ContentView: View {
         HStack {
             Text("Tether").font(.system(.title2, design: .rounded).weight(.heavy)).foregroundStyle(Tide.gradient)
             Spacer()
-            Button { showSettings = true } label: {
+            Menu {
+                Button("Settings", systemImage: "gear") { openSettingsApp() }
+                if model.status.me != nil {
+                    Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { confirmLogout = true }
+                }
+            } label: {
                 Image(systemName: "slider.horizontal.3").font(.title3).foregroundStyle(Tide.quiet)
                     .frame(width: 44, height: 44)
             }
@@ -131,7 +143,7 @@ struct ContentView: View {
                     .padding(14).background(Tide.coral.opacity(0.1), in: .rect(cornerRadius: 16))
             }
             if model.needsControlURL {
-                Button("Set up the control server") { showSettings = true }.buttonStyle(TideButton())
+                Button("Set up the control server") { openSettingsApp() }.buttonStyle(TideButton())
             } else if let url = model.authURL, model.status.state == "NeedsLogin" {
                 Button("Sign in") { model.consumeAuthURL(); openURL(url) }
                     .buttonStyle(TideButton())
@@ -151,6 +163,51 @@ struct ContentView: View {
                     .font(.footnote).foregroundStyle(Tide.sand).multilineTextAlignment(.center)
             }
         }
+    }
+
+    private func openSettingsApp() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    // MARK: exit node
+
+    private var exitNodes: [CoreStatus.Node] {
+        model.status.peers.filter { $0.exitNodeOption == true }
+            .sorted { $0.shortName.localizedCaseInsensitiveCompare($1.shortName) == .orderedAscending }
+    }
+
+    private var exitNodeCard: some View {
+        let ip = model.settings.exitNode
+        let using = !ip.isEmpty
+        let current = model.status.peers.first { $0.ips.contains(ip) }
+        return Menu {
+            Picker("Exit node", selection: Binding(get: { ip }, set: { new in Task { await model.setExitNode(new) } })) {
+                Text("None").tag("")
+                ForEach(exitNodes) { n in
+                    Text(n.online ? n.shortName : "\(n.shortName) (offline)").tag(n.ips.first ?? "")
+                }
+                if using && !exitNodes.contains(where: { $0.ips.contains(ip) }) {
+                    Text(current?.shortName ?? ip).tag(ip)
+                }
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: using ? "globe.europe.africa.fill" : "globe")
+                    .font(.title2).foregroundStyle(using ? Tide.mint : Tide.quiet).frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Exit node").font(.system(.headline, design: .rounded).weight(.bold)).foregroundStyle(.white)
+                    Text(using ? (current?.shortName ?? ip) : "None")
+                        .font(.subheadline).foregroundStyle(using ? Tide.mint : Tide.quiet)
+                }
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Tide.quiet)
+            }
+            .padding(16)
+            .tideCard(radius: 18)
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Tide.mint.opacity(using ? 0.5 : 0)))
+        }
+        .disabled(exitNodes.isEmpty && !using)
+        .accessibilityIdentifier("exitNode")
     }
 
     // MARK: devices

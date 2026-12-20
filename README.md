@@ -39,8 +39,9 @@ source.
   with it). `scripts/build-ios.sh` builds `libtether.a` for the SDK being built (Xcode script phase).
 - `Tunnel/`: `PacketTunnelProvider`: finds the utun descriptor, starts the core with it, applies
   the network settings it asks for, feeds it NWPathMonitor updates and wake-ups, answers the app.
-- `App/`: SwiftUI app: on/off, sign-in, devices, settings (control server, exit node, routes, DNS,
-  always-on), diagnostics, log. Engine "In the app (test)" runs the core in the app without a
+- `App/`: SwiftUI app: on/off, sign-in, exit node, devices, diagnostics, log. Settings (control
+  server, device name, routes, DNS, always-on, engine) are in the Settings app (`App/Settings.bundle`),
+  read when the app comes to the front. Engine "In the app (test)" runs the core in the app without a
   tunnel: the default in the simulator, where packet tunnels can't run.
 - `Shared/`: the Swift wrapper of the C API (`Core.swift`), models, the bridging header.
 - `project.yml`: XcodeGen. Bundle ids `dev.sstrabe.tether` and `dev.sstrabe.tether.tunnel`, app
